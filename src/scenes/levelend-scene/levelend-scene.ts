@@ -11,6 +11,7 @@ import {
   SCENE_NAME_LEVEL_SELECT,
   SCENE_NAME_GAME_PLAY,
   MONSTER_PHASES,
+  MONSTER_PHASE_ARTBOARDS,
   AUDIO_CHEERING,
   AUDIO_MONSTER_DISCOVERED,
   MIN_STARS_TO_COMPLETE_LEVEL,
@@ -76,6 +77,7 @@ export class LevelEndScene {
       fit: "contain",
       alignment: "bottomCenter",
       src: MONSTER_PHASES[oldMonsterPhaseNumber], //use old asset before evolution.
+      artboard: MONSTER_PHASE_ARTBOARDS[oldMonsterPhaseNumber],
     });
   }
 

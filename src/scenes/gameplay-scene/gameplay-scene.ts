@@ -227,6 +227,7 @@ export class GameplayScene {
 
   public dispose(): void {
     this.isDisposing = true;
+    this.backgroundGenerator?.pause?.();
     // Cleanup audio
     if (this.audioPlayer) {
       this.audioPlayer.stopAllAudios();

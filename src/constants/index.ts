@@ -160,20 +160,32 @@ export const WINTER_BG_GROUP_IMGS = {
 };
 
 //Rive Animation
-export const MONSTER_PHASES = [
-  './assets/rive/eggmonster.riv',
-  './assets/rive/hatchedmonster.riv',
-  './assets/rive/youngmonster.riv',
-  './assets/rive/adultmonster.riv',
+// All four growth phases live in one Rive file, one artboard per phase.
+export const MONSTER_RIVE = './assets/rive/monster_6_all.riv';
+export const MONSTER_PHASE_ARTBOARDS = [
+  'Monster_6_1',
+  'Monster_6_2',
+  'Monster_6_3',
+  'Monster_6_4',
 ];
+export const MONSTER_PHASES = MONSTER_PHASE_ARTBOARDS.map(() => MONSTER_RIVE);
 
 //Start screen Monster
-export const STARTSCREEN_MONSTER = './assets/rive/phase4Monster.riv';
-export const EVOL_MONSTER = [
-  './assets/rive/ftm_monster_evolve1-2.riv',
-  './assets/rive/ftm_monster_evolve2-3.riv',
-  './assets/rive/ftm_monster_evolve3-4.riv'
-];
+export const STARTSCREEN_MONSTER = MONSTER_RIVE;
+export const STARTSCREEN_MONSTER_ARTBOARD = MONSTER_PHASE_ARTBOARDS[3];
+
+// Full-screen burst played over the monster while it grows to its next phase.
+export const EVOLUTION_TRANSITION = {
+  src: './assets/rive/transitions.riv',
+  artboard: 'Explosion',
+  animation: 'Explosion Transition',
+};
+// Animated gameplay background (drifting clouds) for the monster's world.
+export const MONSTER_BACKGROUND = {
+  src: './assets/rive/monster_6_background.riv',
+  artboard: 'Background_6_1',
+  animations: ['Cloud 1 Loop', 'Cloud 2 Loop'],
+};
 export const JAR_PROGRESSION = './assets/rive/jarprogression1_8.riv';
 // Resolve the Rive WASM URL at module-load time based on the document
 // origin. On file:// (Android WebView inside the offline React Native
@@ -211,13 +223,6 @@ export const SCENE_NAME_PROGRESS_LEVEL ='ProgressLevel';
 export const MIN_STARS_TO_COMPLETE_LEVEL = 3;
 
 //Evolving Phases Backgrounds
-export const PHASES_BG ={
-  0: './assets/images/phaseBackground_1.webp',
-  1: './assets/images/phaseBackground_2.webp',
-  2: './assets/images/phaseBackground_3.webp',
-  3: './assets/images/phaseBackground_4.webp',
-};
-
 //Event names to access EventType objects.
 export type EventNames = 'Load' | 'LoadError' | 'Play' | 'Pause' | 'Stop' | 'Loop' | 'Advance' | 'StateChange' | 'RiveEvent';
 

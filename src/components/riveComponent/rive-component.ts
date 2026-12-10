@@ -9,6 +9,7 @@ export interface RiveComponentConfig {
   src: string;
   autoplay: boolean;
   stateMachine: string; // Made configurable, defaults to "State Machine 1"
+  artboard?: string; // Artboard to show; defaults to the file's main artboard
   fit?: Fit;
   alignment?: Alignment;
   minX?: number;
@@ -41,6 +42,7 @@ export class RiveComponent extends PubSub {
     this.riveInstance = new Rive({
       src: this.config.src,
       canvas: this.config.canvas,
+      artboard: this.config.artboard,
       autoplay: this.config.autoplay,
       layout: new Layout({
         fit: this.config.fit || Fit.Contain,

@@ -1,13 +1,18 @@
 import { BaseBackgroundComponent } from "@components/background/base-background/base-background-component";
-import { PHASES_BG } from '@constants';
+import { MONSTER_BACKGROUND } from '@constants';
+import { Rive, Layout, Fit, Alignment } from '@rive-app/canvas';
 
-interface BackgroundAssets {
-  placeholder: string;
-}
 // 0 = Egg monster state | 1 = Hatched monster state | 2 = grown up monster state | 3 = final monster state
 type PhaseNumber = 0 | 1 | 2 | 3;
 
+/**
+ * Gameplay background: one animated Rive scene drawn on its own canvas
+ * behind the monster and stones.
+ */
 export class PhasesBackground extends BaseBackgroundComponent {
+  // Only one background runs at a time, whichever scene created it.
+  private static activeRive: Rive | null = null;
+
   constructor() {
     super("background");
   }
@@ -16,60 +21,53 @@ export class PhasesBackground extends BaseBackgroundComponent {
     return document.getElementById("background-elements");
   }
 
-  // Generates and appends the background section for a given phase number.
-  public generateBackground(phase: PhaseNumber): void {
+  // Builds the background. The phase is accepted for future per-phase
+  // scenes; today every phase shares the same one.
+  public generateBackground(_phase: PhaseNumber): void {
     const backgroundElementsContainer = this.getBackgroundElement();
 
     if (!backgroundElementsContainer) return;
 
-    const assets = this.getAssetsForPhase(phase);
     this.clearBackgroundContent();
 
-    const section = this.createBackgroundSection(assets);
-    backgroundElementsContainer.appendChild(section);
-  }
-
-  // Retrieves assets based on the phase of monster.
-  private getAssetsForPhase(phase: PhaseNumber): BackgroundAssets {
-    //Note: The phase background is currently one image, but it will soon be split. Returning an object with the asset path remains valid.
-    switch (phase) {
-      case 2:
-        return {
-          placeholder: PHASES_BG[phase],
-        };
-      case 1:
-        return {
-          placeholder: PHASES_BG[phase],
-        };
-      case 0:
-      default:
-        return {
-          placeholder: PHASES_BG[phase] ,
-        };
-    }
-  }
-
-  // Creates the background section using assets for a specific phase
-  private createBackgroundSection(
-    assets: BackgroundAssets
-  ): HTMLDivElement {
     const section = document.createElement("div");
     section.className = 'evolution-phase-bg';
 
-    //Note: Replace this when the background images are no longer in one image.
-    const backgroundImg = this.createElementWithImage(
-      "phase-bg-img",
-      assets.placeholder,
-      "PHASE BG",
-      "phasebg-img"
-    );
+    const canvas = document.createElement("canvas");
+    canvas.id = "phasebg-canvas";
+    const scale = window.devicePixelRatio || 1;
+    const bounds = (this.element || backgroundElementsContainer).getBoundingClientRect();
+    canvas.width = Math.round((bounds.width || window.innerWidth) * scale);
+    canvas.height = Math.round((bounds.height || window.innerHeight) * scale);
 
-    section.append(backgroundImg);
-    return section;
+    section.append(canvas);
+    backgroundElementsContainer.appendChild(section);
+
+    PhasesBackground.activeRive = new Rive({
+      src: MONSTER_BACKGROUND.src,
+      canvas,
+      artboard: MONSTER_BACKGROUND.artboard,
+      animations: MONSTER_BACKGROUND.animations,
+      autoplay: true,
+      layout: new Layout({ fit: Fit.Cover, alignment: Alignment.Center }),
+      useOffscreenRenderer: true,
+    });
+  }
+
+  // Freezes the scene on its current frame (it stays visible behind the
+  // level-end screen) so it stops using the CPU once gameplay is over.
+  public pause(): void {
+    PhasesBackground.activeRive?.pause();
+  }
+
+  private static disposeActive(): void {
+    PhasesBackground.activeRive?.cleanup();
+    PhasesBackground.activeRive = null;
   }
 
   // Clears only the content within the #background-elements container
   public clearBackgroundContent(): void {
+    PhasesBackground.disposeActive();
     const backgroundElementsContainer = this.getBackgroundElement();
     if (backgroundElementsContainer) {
       backgroundElementsContainer.innerHTML = ""; // Clear only dynamic background elements
