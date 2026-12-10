@@ -23,6 +23,8 @@ import gameStateService from '@gameStateService';
 import gameSettingsService from '@gameSettingsService';
 import { FeatureFlagsService } from '@curiouslearning/features';
 import { FEATURE_QUICK_START } from '../services/features/constants';
+import scheduler from "@services/scheduler";
+import { AudioPlayer } from '@components';
 
 // In STANDALONE builds, webpack's `NormalModuleReplacementPlugin` (see
 // `webpack.config.js`) redirects `@curiouslearning/features` to a local
@@ -101,6 +103,8 @@ export class SceneHandler {
         const level = childStorage.getItem(PreviousPlayedLevel + lang) || 0;
 
         const data = gameStateService.data;
+
+        
         // TODO: this should really be in the gameplay state. Maybe create a LevelState that is managed by gameplaystate.
         const gamePlayData = {
           currentLevelData: {
@@ -119,6 +123,8 @@ export class SceneHandler {
   }
 
   private handleSwitchScene(sceneName: string) {
+    
+
     if (sceneName !== SCENE_NAME_LEVEL_END) {
       //No Cloud loading scene for TRANSITIONING TO level-end scene.
       this.activeScene['loading'].toggleLoadingScreen(true);
@@ -148,6 +154,8 @@ export class SceneHandler {
 
   private cleanupScene() {
     this.activeScene['scene'] && this.activeScene['scene']?.dispose();
+    AudioPlayer.instance?.resumeAllAudios();
+    scheduler.destroy();
   }
 
   private gotoScene(sceneName: string) {

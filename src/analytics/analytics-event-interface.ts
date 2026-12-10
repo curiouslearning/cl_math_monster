@@ -93,6 +93,7 @@ export interface CommonEventProperties {
   export interface PuzzleCompletedEvent extends CommonEventProperties {
     success_or_failure: string;
     level_number: number;
+    level_type?: string;
     puzzle_number: number;
     item_selected: string;
     target: string;
@@ -112,6 +113,8 @@ export interface CommonEventProperties {
   export interface LevelCompletedEvent extends CommonEventProperties {
     success_or_failure: string;
     level_number: number;
+    level_type?: string;
+    highest_level_completed?: number;
     number_of_successful_puzzles: number;
     duration: number;
   }

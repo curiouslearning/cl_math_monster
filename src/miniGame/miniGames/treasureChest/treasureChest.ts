@@ -1,4 +1,5 @@
 import { CLOSED_CHEST, OPEN_CHEST } from '@constants';
+import miniGameStateService from '@miniGameStateService';
 
 /**
  * TreasureChest class handles rendering of the closed and open chest
@@ -8,22 +9,25 @@ export default class TreasureChest {
   private closedChestImg: HTMLImageElement; // Image for closed chest state
   private openChestImg: HTMLImageElement; // Image for open chest state
   private ctx: CanvasRenderingContext2D; // Canvas context used for drawing
-  private lastSpawnTime: number; // Timestamp of the last chest spawn
   public shakeDuration: number = 1000; // 1s; Default seconds of shaking animation.
+  private chestWidth: number;
+  private chestHeight: number;
+  private unsubscribe: any;
 
   /**
    * @param ctx - Canvas rendering context to draw the chest
-   * @param lastSpawnTime - The time when the chest was spawned (used for animations)
    */
-  constructor(ctx: CanvasRenderingContext2D, lastSpawnTime: number) {
+  constructor(ctx: CanvasRenderingContext2D) {
     this.ctx = ctx;
-    this.lastSpawnTime = lastSpawnTime;
     // Load chest images
     this.closedChestImg = new Image();
     this.closedChestImg.src = CLOSED_CHEST; // Path to closed chest asset
 
     this.openChestImg = new Image();
     this.openChestImg.src = OPEN_CHEST; // Path to open chest asset
+
+    this.chestWidth = 200; //Default size
+    this.chestHeight = 184; //Default size
   }
 
   /**
@@ -39,28 +43,36 @@ export default class TreasureChest {
     width: number,
     height: number,
   ): void {
-    const chestW = 250, chestH = 230;
-    const chestX = width / 2 - chestW / 2;
-    const chestY = height - chestH - 20;
-
-    // Pulse/rotate chest if just spawned (< 1s old)
-    const elapsed = time - this.lastSpawnTime;
-    let scale = 1;
-    let rotation = 0;
-    if (elapsed < 1000) {
-      scale = 1 + Math.sin((elapsed / 1000) * Math.PI * 4) * 0.05;
-      rotation = Math.sin((elapsed / 1000) * Math.PI * 6) * 0.1;
-    }
+    const chestX = width / 2 - this.chestWidth / 2;
+    const chestY = height - this.chestHeight - 20;
 
     this.ctx.save();
-    this.ctx.translate(chestX + chestW / 2, chestY + chestH / 2);
-    this.ctx.rotate(rotation);
-    this.ctx.scale(scale, scale);
+
+    this.ctx.translate(
+      chestX + this.chestWidth / 2,
+      chestY + this.chestHeight / 2
+    );
+    this.ctx.rotate(0);
+    this.ctx.scale(1, 1);
 
     // Apply shake offset for chest-hit animation
     const offset = this.getShakeOffset(time, stateStartTime);
-    this.ctx.drawImage(this.closedChestImg, -chestW / 2 + offset, -chestH / 2, chestW, chestH);
+
+    this.ctx.drawImage(
+      this.closedChestImg,
+      -this.chestWidth / 2 + offset, 
+      -this.chestHeight / 2,
+      this.chestWidth, 
+      this.chestHeight
+    );
     this.ctx.restore();
+  }
+
+  /**
+   * Draws the closed chest at an arbitrary position and size (used for fly-in animation).
+   */
+  public drawClosedChestAt(x: number, y: number, w: number, h: number): void {
+    this.ctx.drawImage(this.closedChestImg, x, y, w, h);
   }
 
   /**
@@ -68,18 +80,33 @@ export default class TreasureChest {
    * @param width - Canvas width
    * @param height - Canvas height
    */
-  public drawOpenChest(width: number, height: number): void {
-    const chestW = 250, chestH = 230;
-    const chestX = width / 2 - chestW / 2;
-    const chestY = height - chestH - 20;
-    this.ctx.drawImage(this.openChestImg, chestX, chestY, chestW, chestH);
+  public drawOpenChest(
+    width: number,
+    height: number,
+
+  ): void {
+    const chestX = width / 2 - this.chestWidth / 2;
+    const chestY = height - this.chestHeight - 20;
+
+    this.ctx.drawImage(
+      this.openChestImg,
+      chestX,
+      chestY,
+      this.chestWidth,
+      this.chestHeight
+    );
+  }
+
+  public dispose(): void {
+    this.unsubscribe?.();
+    this.unsubscribe = null;
   }
 
   /**
    * Calculates horizontal shake offset based on elapsed animation time.
    * Produces a left-right jitter effect for a limited duration.
-   * @param now - Current timestamp
-   * @param stateStartTime - Timestamp when chest entered shaking state
+   * @param now - Current timestamp (stateTimer)
+   * @param stateStartTime - Timestamp when chest entered shaking state (0 in relative mode)
    * @returns number - Offset in pixels to apply
    */
   private getShakeOffset(now: number, stateStartTime: number): number {

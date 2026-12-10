@@ -4,6 +4,7 @@ import {
     STONEDROP,
     Debugger,
     lang,
+    TimeoutRegistry,
 } from "@common";
 import {
     SCENE_NAME_LEVEL_SELECT,
@@ -51,6 +52,7 @@ export class GameplayFlowManager {
     private miniGameHandler: MiniGameHandler;
     private tutorial: TutorialHandler;
     private analyticsIntegration: AnalyticsIntegration;
+    private timeoutRegistry: TimeoutRegistry = new TimeoutRegistry();
     // #endregion
 
     constructor(
@@ -75,13 +77,15 @@ export class GameplayFlowManager {
         this.tutorial = tutorial;
         
         this.analyticsIntegration = AnalyticsIntegration.getInstance();
+
+        const currentLevelIndex = this.resolveCurrentLevelIndex();
         
         // Initialize Level logic
         this.levelForMinigame = miniGameStateService.shouldShowMiniGame({
             levelSegmentLength: this.levelData.puzzles.length,
-            gameLevel: this.levelData.levelNumber
+            gameLevel: currentLevelIndex
         });
-        
+
         this.startGameTime();
         this.startPuzzleTime();
         this.addEventListeners();
@@ -94,33 +98,60 @@ export class GameplayFlowManager {
      * applying delays when needed to allow audio/animations to finish.
      */
     public determineNextStep(isCorrect: boolean | null = null, isTimeOver: boolean = false): void {
-        const currentLevel = this.currentPuzzleIndex + 1;
+        const currentPuzzleSegment = this.currentPuzzleIndex + 1;
         
         if (isCorrect !== null) {
             this.isCorrect = isCorrect;
         }
 
-        const loadPuzzleDelay = this.isCorrect ? 1500 : 3000;
+        // Delay before the next puzzle or mini-game starts, so it does not
+        // overlap the feedback sounds.
+        const nextStepDelay = this.isCorrect ? 1500 : 3000;
 
-        if (currentLevel === this.levelForMinigame && !this.hasShownChest) {
+        this.continueAfterPuzzleStep(
+            currentPuzzleSegment,
+            isTimeOver,
+            nextStepDelay, //Delay for loading next puzzle.
+            nextStepDelay //Delay for loading mini game.
+        );
+    }
+
+    private continueAfterPuzzleStep(
+        currentPuzzleSegment: number,
+        isTimeOver: boolean,
+        loadPuzzleDelay: number,
+        miniGameDelay: number
+    ): void {
+        if (currentPuzzleSegment === this.levelForMinigame && !this.hasShownChest) {
             this.hasShownChest = true;
 
-            // Publish event BEFORE starting the mini game
-            miniGameStateService.publish(
-                miniGameStateService.EVENTS.MINI_GAME_WILL_START,
-                { level: currentLevel }
-            );
+            // Publish MINI_GAME_WILL_START shortly BEFORE the mini game starts so the
+            // scene clears stones / suspends gameplay first. Deriving the delay from
+            // miniGameDelay keeps the publish ahead of the start on both the correct
+            // (1500) and incorrect (3000) paths, and lets the monster's reaction
+            // animation finish before the mini-game pauses it.
+            const publishDelay = miniGameDelay - 500;
 
-            // Run chest animation (mini game)
-            this.miniGameHandler.draw();
+            this.timeoutRegistry.setTimeout(() => {
+                miniGameStateService.publish(
+                    miniGameStateService.EVENTS.MINI_GAME_WILL_START,
+                    { level: currentPuzzleSegment }
+                );
+            }, publishDelay);
+
+            this.timeoutRegistry.setTimeout(() => {
+                // Run chest animation (mini game)
+                this.miniGameHandler.start();
+            }, miniGameDelay);
+
             return;
-        } else {
-            // For incorrect answers only; Start loading the next puzzle with 2 seconds delay to let the audios play.
-            const delay = this.isCorrect || isTimeOver ? 0 : 2000;
-            setTimeout(() => {
-                this.loadPuzzle(isTimeOver, loadPuzzleDelay);
-            }, delay);
         }
+
+        // For incorrect answers only; Start loading the next puzzle with 2 seconds delay to let the audios play.
+        const delay = this.isCorrect || isTimeOver ? 0 : 2000;
+        this.timeoutRegistry.setTimeout(() => {
+            this.loadPuzzle(isTimeOver, loadPuzzleDelay);
+        }, delay);
     }
 
     public handleStoneDropResult(isCorrect: boolean, pickedStone: StoneConfig | null): void {
@@ -219,12 +250,27 @@ export class GameplayFlowManager {
         }
     }
 
+    private resolveCurrentLevelIndex(): number {
+        const candidateValues = [
+            this.levelData?.levelNumber,
+            this.levelData?.levelMeta?.levelNumber,
+        ];
+
+        for (const candidate of candidateValues) {
+            const numericValue = typeof candidate === 'number' ? candidate : Number(candidate);
+            if (Number.isFinite(numericValue)) {
+                return Math.max(0, Math.trunc(numericValue));
+            }
+        }
+
+        return 0;
+    }
+
     private handleLevelCompletion(isTimerEnded: boolean, delay: number): void {
         // Update the stars level indicator.
         this.uiManager.updateStars(this.currentPuzzleIndex, this.isCorrect);
 
-        setTimeout(() => {
-            this.logLevelEndFirebaseEvent();
+        this.timeoutRegistry.setTimeout(() => {
             const starsCount = GameScore.calculateStarCount(this.score);
             const levelEndData = {
                 starCount: starsCount,
@@ -234,11 +280,6 @@ export class GameplayFlowManager {
                 score: this.score,
             };
 
-            gameStateService.publish(
-                gameStateService.EVENTS.LEVEL_END_DATA_EVENT,
-                { levelEndData, data: this.data }
-            );
-
             // Save to local storage.
             GameScore.setGameLevelScore(
                 this.levelData,
@@ -246,6 +287,11 @@ export class GameplayFlowManager {
                 this.treasureChestScore
             );
 
+            this.logLevelEndFirebaseEvent();
+            gameStateService.publish(
+                gameStateService.EVENTS.LEVEL_END_DATA_EVENT,
+                { levelEndData, data: this.data }
+            );
             this.switchSceneAtGameEnd(starsCount, this.treasureChestScore);
             this.monsterController.dispose();
         }, delay);
@@ -259,7 +305,7 @@ export class GameplayFlowManager {
             }
         }
 
-        setTimeout(() => {
+        this.timeoutRegistry.setTimeout(() => {
             if (!this.isDisposing) {
                 this.initNewPuzzle(loadPuzzleEvent);
                 this.uiManager.startTimer(); // Start the timer for the new puzzle
@@ -324,6 +370,7 @@ export class GameplayFlowManager {
                 json_version_number: this.jsonVersionNumber,
                 success_or_failure: isCorrect ? "success" : "failure",
                 level_number: this.levelData.levelMeta.levelNumber,
+                level_type: this.levelData.levelMeta.levelType,
                 puzzle_number: this.currentPuzzleIndex,
                 item_selected: itemSelected,
                 target: this.stoneHandler.getCorrectTargetStone(),
@@ -344,7 +391,10 @@ export class GameplayFlowManager {
                 success_or_failure: GameScore.calculateStarCount(this.score) >= 3 ? "success" : "failure",
                 number_of_successful_puzzles: this.score / 100,
                 level_number: this.levelData.levelMeta.levelNumber,
+                level_type: this.levelData.levelMeta.levelType,
                 duration: (endTime - this.startTime) / 1000,
+                highest_level_completed: GameScore.getHighestLevelReached() + 1, // from 0-based index
+                ftm_language:lang,
             }
         );
     }
@@ -362,6 +412,7 @@ export class GameplayFlowManager {
         this.isDisposing = true;
         this.eventListeners.forEach(unsubscribe => unsubscribe());
         this.eventListeners = [];
+        this.timeoutRegistry.cancelAll();
     }
     
     public get currentPuzzleIndexValue(): number {

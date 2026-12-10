@@ -21,6 +21,7 @@ module.exports = {
     "@constants/*": "<rootDir>/src/constants/index.ts",
     "@data/*": "<rootDir>/src/data/$1",
     "@events": ["<rootDir>/src/events", "<rootDir>/src/events/$1"],
+    "@services/(.*)": "<rootDir>/src/services/$1",
     "@gameStateService/*": ["<rootDir>/src/gameStateService/$1"],
     "^lodash-es$": "<rootDir>/node_modules/lodash/index.js",
     "^@gamepuzzles(.*)$": "<rootDir>/src/gamepuzzles$1",

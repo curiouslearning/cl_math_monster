@@ -36,6 +36,7 @@ import { GameplayInputManager } from './gameplay-input-manager';
 import { MonsterController } from './monster-controller';
 import { GameplayUIManager } from "./gameplay-ui-manager";
 import { GameplayFlowManager } from "./gameplay-flow-manager";
+import scheduler from "@services/scheduler";
 
 export class GameplayScene {
   // #region Properties
@@ -83,6 +84,7 @@ export class GameplayScene {
   private backgroundGenerator: PhasesBackground;
   private timerStartSFXPlayed: boolean;
   private isActiveMiniGame: boolean = false;
+  private isMiniGamePaused: boolean = false;
   public isDisposing: boolean = false;
   
   // Event Management
@@ -94,6 +96,8 @@ export class GameplayScene {
   // Legacy/Unused
   isFeedBackTriggered: boolean;
   // #endregion
+
+  private isPaused: boolean = false;
 
   // #region Constructor
   constructor() {
@@ -156,8 +160,7 @@ export class GameplayScene {
 
     this.addEventListeners();
     this.analyticsIntegration = AnalyticsIntegration.getInstance();
-    
-    
+
     
     //this.setupBg(); //Temporary disabled to try evolution background.
     this.setupMonsterPhaseBg();
@@ -260,6 +263,16 @@ export class GameplayScene {
         this.flowManager = null;
     }
 
+    if (this.miniGameHandler) {
+      this.miniGameHandler.dispose();
+      this.miniGameHandler = null;
+    }
+
+    if(this.puzzleHandler) {
+      this.puzzleHandler.dispose();
+      this.puzzleHandler = null;
+    }
+
     // Clear event listeners
 
     if (this.unsubscribeEvent) {
@@ -282,6 +295,14 @@ export class GameplayScene {
 
   // #region Game Loop
   draw(deltaTime: number) {
+    const realDeltaTime = deltaTime;
+    if (!this.isPaused) {
+      scheduler.update(deltaTime);
+    }
+    else
+    {
+      deltaTime = 0;
+    }
     const timeRef = { value: this.time };
     this.tutorial?.handleTutorialAndGameStart({
       deltaTime,
@@ -292,7 +313,6 @@ export class GameplayScene {
     });
     this.time = timeRef.value;
 
-
     // Main game logic only starts after isGameStarted = true
     if (this.isGameStarted) {
       
@@ -302,7 +322,7 @@ export class GameplayScene {
 
       this.uiManager.update(deltaTime, this.isGameStarted, this.isPauseButtonClicked, canUpdateTimer);
 
-      this.handleStoneLetterDrawing();
+      this.handleStoneLetterDrawing(deltaTime);
       
       // Handle Timer Start SFX
       if (canUpdateTimer && !this.timerStartSFXPlayed && deltaTime > 1 && deltaTime <= 100) {
@@ -311,6 +331,12 @@ export class GameplayScene {
       }
     }
 
+    // Mini-game normally animates on real frame time so it keeps progressing
+    // during the assessment flow, where the game is never marked paused. But a
+    // user/visibility pause (isPaused === true) freezes it with the rest of
+    // gameplay — deltaTime is already 0 while paused — so the mini-game resumes
+    // only through the pause overlay instead of finishing on its own.
+    this.miniGameHandler.update(this.isActiveMiniGame && !this.isPaused ? realDeltaTime : deltaTime);
     this.tutorial.draw(deltaTime, this.isGameStarted);
   }
 
@@ -321,14 +347,29 @@ export class GameplayScene {
   }
 
   public resumeGame(): void {
-    // Resume the clock rotation when game is resumed
-    this.uiManager.applyTimerRotation(this.uiManager.timerTicking?.startMyTimer && !this.uiManager.timerTicking?.isStoneDropped);
+    this.isPaused = false;
+    this.audioPlayer?.resumeAllAudios();
+    this.monsterController?.resume();
   }
 
   public pauseGamePlay(): void {
-    this.audioPlayer.stopAllAudios();
-    // Stop the clock rotation when game is paused
+    this.isPaused = true;
+    this.isPauseButtonClicked = true;
+    this.suspendGameplayActivity();
+  }
+
+  /**
+   * Quiets active gameplay — audio, timer rotation, and the monster — without
+   * flipping `isPaused`. Kept separate because setting `isPaused` freezes the
+   * custom scheduler (see draw()), which the mini-game's own deferred start
+   * relies on. The mini-game path calls this directly; pauseGamePlay() adds
+   * the `isPaused` flag on top.
+   */
+  private suspendGameplayActivity(): void {
+    this.audioPlayer?.pauseAllAudios();
+    // Stop the clock rotation when gameplay is suspended
     this.uiManager.applyTimerRotation(false);
+    this.monsterController?.pause();
   }
   // #endregion
 
@@ -421,7 +462,6 @@ export class GameplayScene {
   }
 
   public handleVisibilityChange(): void {
-    this.audioPlayer.stopAllAudios();
     gameStateService.publish(gameStateService.EVENTS.GAME_PAUSE_STATUS_EVENT, true);
     this.pauseGamePlay();
   }
@@ -466,16 +506,17 @@ export class GameplayScene {
     this.inputManager.resetDragState();
   }
 
-  private handleStoneLetterDrawing() {
+  private handleStoneLetterDrawing(deltaTime: number) {
     if (this.puzzleHandler.checkIsWordPuzzle()) {
       this.stoneHandler.drawWordPuzzleLetters(
         (foilStoneIndex) => {
           return this.puzzleHandler.validateShouldHideLetter(foilStoneIndex);
         },
-        this.puzzleHandler.getWordPuzzleGroupedObj()
+        this.puzzleHandler.getWordPuzzleGroupedObj(),
+        deltaTime
       );
     } else {
-      this.stoneHandler.draw();
+      this.stoneHandler.draw(deltaTime);
     }
   }
 
@@ -504,15 +545,30 @@ export class GameplayScene {
         miniGameStateService.EVENTS.MINI_GAME_WILL_START,
         () => {
           this.isActiveMiniGame = true;
+          this.isMiniGamePaused = true;
           // Hides stones from completed puzzle to prevent unwanted interactions during mini-game
           this.stoneHandler.clearAllStones();
+          // Quiet the main gameplay (audio, timer, monster) while the mini-game
+          // is on screen — but do NOT set isPaused, which would freeze the
+          // scheduler that fires the mini-game's own deferred start.
+          if (!this.isPaused) {
+            this.suspendGameplayActivity();
+          }
         }
       )
     );
     this.eventListenersAdded.push(
       miniGameStateService.subscribe(
         miniGameStateService.EVENTS.IS_MINI_GAME_DONE,
-        () => { this.isActiveMiniGame = false; }
+        () => {
+          this.isActiveMiniGame = false;
+          // Resume gameplay only after the mini-game has fully closed.
+          if (this.isMiniGamePaused) {
+            this.isMiniGamePaused = false;
+            this.isPauseButtonClicked = false;
+            this.resumeGame();
+          }
+        }
       )
     );
 
