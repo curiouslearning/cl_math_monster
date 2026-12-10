@@ -1,4 +1,5 @@
-import { JAR_PROGRESSION } from '@constants';
+import { JAR_PROGRESSION, MONSTER_PHASE_ARTBOARDS } from '@constants';
+import { applyImage, buildMonsterSilhouettes, MonsterSilhouettes } from './monster-silhouette';
 import { Fit, Alignment } from '@rive-app/canvas';
 import { RiveComponent, RiveComponentConfig } from '../riveComponent/rive-component';
 import { AudioPlayer } from '@components/audio-player';
@@ -29,12 +30,41 @@ export class JarRiveAnimation extends RiveComponent {
     private readonly targetFillPercent: number,
     private readonly bonusFillPercent: number,
     private readonly stars: number,
-    private readonly isBonus: boolean
+    private readonly isBonus: boolean,
+    // Phase (0-3) of the monster drawn inside the jar: the one being grown into.
+    private readonly monsterPhase: number = MONSTER_PHASE_ARTBOARDS.length - 1
   ){
     super(canvas);
-    this.init();
     this.preloadAudioAssets();
     this.initializeListeners();
+
+    // The jar file has the old monster's outline baked in as two images.
+    // Draw the new monster's outline first, then start the jar with it. If
+    // that fails the jar still plays, with its built-in outline.
+    const artboard = MONSTER_PHASE_ARTBOARDS[
+      Math.min(Math.max(this.monsterPhase, 0), MONSTER_PHASE_ARTBOARDS.length - 1)
+    ];
+    buildMonsterSilhouettes(artboard)
+      .catch((error): null => {
+        console.warn('Jar: using built-in monster outline.', error);
+        return null;
+      })
+      .then((silhouettes) => {
+        if (this.isDisposed) return;
+        this.silhouettes = silhouettes;
+        this.init();
+      });
+  }
+
+  // Names of the images inside the jar Rive file that show the monster.
+  private static readonly DARK_SILHOUETTE_ASSET = "Monster_1_4_Silhouette";
+  private static readonly FILL_SILHOUETTE_ASSET = "Vector";
+  private silhouettes: MonsterSilhouettes | null = null;
+  private isDisposed: boolean = false;
+
+  public override dispose() {
+    this.isDisposed = true;
+    super.dispose();
   }
 
   protected override createRiveConfig(): RiveComponentConfig {
@@ -53,7 +83,17 @@ export class JarRiveAnimation extends RiveComponent {
       minY: minY,
       maxX: canvasWidth,
       maxY: maxY,
-      stateMachine: "State Machine 1"
+      stateMachine: "State Machine 1",
+      assetLoader: (asset) => {
+        if (!this.silhouettes || !asset?.isImage) return false;
+        const bytes =
+          asset.name === JarRiveAnimation.DARK_SILHOUETTE_ASSET ? this.silhouettes.dark :
+          asset.name === JarRiveAnimation.FILL_SILHOUETTE_ASSET ? this.silhouettes.fill :
+          null;
+        if (!bytes) return false;
+        applyImage(asset, bytes).catch((error) => console.warn('Jar: outline not applied.', error));
+        return true;
+      }
     };
   }
   

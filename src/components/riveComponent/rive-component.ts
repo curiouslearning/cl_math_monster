@@ -17,6 +17,8 @@ export interface RiveComponentConfig {
   maxX?: number;
   maxY?: number;
   onLoad?: () => void;
+  // Lets a component replace images embedded in the Rive file.
+  assetLoader?: (asset: any, bytes: Uint8Array) => boolean;
 }
 
 export class RiveComponent extends PubSub {
@@ -54,6 +56,7 @@ export class RiveComponent extends PubSub {
       }),
       stateMachines: [this.config.stateMachine],
       useOffscreenRenderer: true,
+      assetLoader: this.config.assetLoader,
       onLoad: () => {
         this.riveOnLoadCallback();
       }

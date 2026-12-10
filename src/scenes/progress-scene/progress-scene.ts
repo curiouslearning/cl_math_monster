@@ -18,6 +18,7 @@ export class ProgressionScene {
   private previousLevelStarEarned: number = 0;
   private targetStarCountMaxFill: number = 0;
   private isPassingScore: boolean = false;
+  private monsterPhaseNumber: number = 0;
   private previousJarFillValue: number = 0;
   private targetJarFillValue: number = 0;
   private bonusJarFillValue: number = 0;
@@ -42,6 +43,7 @@ export class ProgressionScene {
     } = gameStateService.getLevelEndSceneData();
 
     this.isPassingScore = isPassingScore;
+    this.monsterPhaseNumber = monsterPhaseNumber;
     this.previousTotalStarCount = previousTotalStarCount;
     this.currentLevelStarEarned = starCount;
     this.treasureChestScore = treasureChestScore;
@@ -83,7 +85,8 @@ export class ProgressionScene {
       this.targetJarFillValue,
       this.bonusJarFillValue,
       this.newScoreEarned > 0 ? this.currentLevelStarEarned : 0,
-      this.treasureChestScore === 1
+      this.treasureChestScore === 1,
+      this.monsterPhaseNumber + 1 // the stage the stars are growing the monster into
     );
 
     this.jarAnimation.subscribe(JarRiveAnimation.END_RIVE_EVENT, () => {
