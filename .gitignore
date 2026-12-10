@@ -1,0 +1,20 @@
+node_modules
+ftm_web_json
+.env
+token.json
+credentials.json
+convertAudios
+.DS_Store
+/.idea
+build
+/build
+/build/.idea
+*/build/.well-known/*
+coverage
+git
+.vscode
+
+
+# build output
+build-standalone
+dist

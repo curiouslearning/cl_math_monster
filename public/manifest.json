@@ -1,0 +1,15 @@
+{
+    "short_name": "Math Monster",
+    "name": "Math Monster",
+    "icons": [
+      {
+        "src": "./assets/images/favicon.png",
+        "sizes": "512x512",
+        "type": "image/png"
+      }
+    ],
+    "start_url": "index.html",
+    "display": "standalone",
+    "orientation": "portrait",
+    "background_color": "#FFFFFF"
+  }
