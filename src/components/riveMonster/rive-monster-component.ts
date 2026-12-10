@@ -70,13 +70,13 @@ export class RiveMonsterComponent extends RiveComponent {
     isSad: RiveMonsterComponent.DISAPPOINTED_SFX_AUDIO,
   };
   // Milliseconds into each artboard's Spit timeline at which the "puh" starts.
-  // The stone leaves the mouth about 500ms later (950ms for the egg, 800ms
-  // for the others); the sound is tuned by ear to lead it by that much.
+  // This is when the mouth opens: 950ms for the egg, 800ms for the others
+  // (800ms confirmed by ear). If it drifts, suspect audio playback latency.
   private static readonly SPIT_SFX_DELAY_MS: { [artboard: string]: number } = {
-    Monster_6_1: 450,
-    Monster_6_2: 300,
-    Monster_6_3: 300,
-    Monster_6_4: 300,
+    Monster_6_1: 950,
+    Monster_6_2: 800,
+    Monster_6_3: 800,
+    Monster_6_4: 800,
   };
   private pendingSfxTimeout: ReturnType<typeof setTimeout> | null = null;
   // Poses that hold until the next trigger instead of returning to Idle.
@@ -289,6 +289,18 @@ The extra space above the monster in the Rive file ensures proper animation, but
     super.dispose();
   }
 
+  // For tuning by ear: add ?spitSfxMs=<milliseconds> to the page URL to
+  // override the built-in delay without rebuilding.
+  private getSpitSfxDelay(): number {
+    try {
+      const override = new URLSearchParams(window.location.search).get('spitSfxMs');
+      if (override !== null && !isNaN(Number(override))) return Math.max(0, Number(override));
+    } catch (error) {
+      // No usable URL (tests, unusual hosts): fall through to the default.
+    }
+    return RiveMonsterComponent.SPIT_SFX_DELAY_MS[this.config.artboard] ?? 0;
+  }
+
   public triggerInput(inputName: string) {
     if (this.directMode) {
       const animationName = RiveMonsterComponent.TRIGGER_ANIMATIONS[inputName];
@@ -299,9 +311,7 @@ The extra space above the monster in the Rive file ensures proper animation, but
       this.playDirect(animationName);
       const sfx = RiveMonsterComponent.TRIGGER_SFX[inputName];
       if (sfx) {
-        const delay = inputName === 'isSpit'
-          ? RiveMonsterComponent.SPIT_SFX_DELAY_MS[this.config.artboard] ?? 0
-          : 0;
+        const delay = inputName === 'isSpit' ? this.getSpitSfxDelay() : 0;
         if (delay > 0) {
           this.pendingSfxTimeout = setTimeout(() => {
             this.pendingSfxTimeout = null;
