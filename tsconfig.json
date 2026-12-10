@@ -64,6 +64,7 @@
       "@feedbackText/*": ["src/components/feedback-text/*"],
       "@gamepuzzles/*": ["src/gamepuzzles/*"],
       "@gamepuzzles": ["src/gamepuzzles"],
+      "@services/*": ["src/services/*"],
       "@gameStateService/*": ["src/gameStateService/*"],
       "@gameStateService": ["src/gameStateService"],
       "@gameSettingsService/*": ["src/gameSettingsService/*"],

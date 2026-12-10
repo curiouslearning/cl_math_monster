@@ -65,9 +65,17 @@ export class MiniGameHandler {
  *  - May include conditional drawing logic depending on 
  *    mini-game type or state.
  */
-  public draw() {
+  public start() {
     //Draw mini game.
-    this.activeMiniGame?.draw();
+    this.activeMiniGame?.start();
+  }
+
+  public startWithFlyIn(startRect: { x: number; y: number; w: number; h: number }): void {
+    this.activeMiniGame?.startWithFlyIn(startRect);
+  }
+
+  public update(deltaTime: number) {
+    this.activeMiniGame?.update(deltaTime);
   }
 
   private handleMiniGameComplete(earnedStarCount: number) {

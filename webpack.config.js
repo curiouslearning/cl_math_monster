@@ -93,6 +93,7 @@ var config = {
       '@events': path.resolve(__dirname, 'src/events/'),
       '@feedbackText': path.resolve(__dirname, 'src/components/feedback-text/'),
       '@gamepuzzles': path.resolve(__dirname, 'src/gamepuzzles/'),
+      '@services': path.resolve(__dirname, 'src/services/'),
       '@gameStateService': path.resolve(__dirname, 'src/gameStateService/'),
       '@gameSettingsService': path.resolve(__dirname, 'src/gameSettingsService/'),
       '@tutorials': path.resolve(__dirname, 'src/tutorials/'),

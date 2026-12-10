@@ -36,7 +36,7 @@ describe('Testing MiniGameStateService.', () => {
     it('should initialize with default events and mini game levels', () => {
       expect(service.EVENTS).toEqual({
         IS_MINI_GAME_DONE: 'IS_MINI_GAME_DONE',
-        MINI_GAME_WILL_START: 'MINI_GAME_WILL_START',
+        MINI_GAME_WILL_START: 'MINI_GAME_WILL_START'
       });
 
       // Ensure treasureChestCompletedLevel includes expected keys (2, 5, 15, 25, etc.)
