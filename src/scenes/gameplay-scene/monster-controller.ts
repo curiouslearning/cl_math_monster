@@ -1,4 +1,4 @@
-import { MONSTER_PHASES } from "@constants";
+import { MONSTER_PHASES, MONSTER_PHASE_ARTBOARDS } from "@constants";
 import { RiveMonsterComponent } from '@components/riveMonster/rive-monster-component';
 import gameSettingsService from '@gameSettingsService';
 import gameStateService from '@gameStateService';
@@ -49,6 +49,7 @@ export class MonsterController {
       fit: "contain",
       alignment: "bottomCenter",
       src: MONSTER_PHASES[this.monsterPhaseNumber],
+      artboard: MONSTER_PHASE_ARTBOARDS[this.monsterPhaseNumber],
     });
   }
 

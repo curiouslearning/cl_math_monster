@@ -15,7 +15,8 @@ import {
   SCENE_NAME_LEVEL_SELECT,
   FirebaseUserClicked,
   PWAInstallStatus,
-  STARTSCREEN_MONSTER
+  STARTSCREEN_MONSTER,
+  STARTSCREEN_MONSTER_ARTBOARD
 } from "@constants";
 import gameStateService from '@gameStateService';
 import gameSettingsService from '@gameSettingsService';
@@ -60,6 +61,7 @@ export class StartScene {
       width: this.riveMonsterElement.width, // Example width and height, adjust as needed
       height: this.riveMonsterElement.height,
       src: STARTSCREEN_MONSTER,
+      artboard: STARTSCREEN_MONSTER_ARTBOARD,
       onLoad: () => {
         //Sets if Rive file flag has been loaded to true and trigger to remove the initial loading.
         this.hasRiveLoaded = true;

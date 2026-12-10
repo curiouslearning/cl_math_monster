@@ -531,8 +531,10 @@ img {
   display: block;
 }
 
-#phasebg-img {
+#phasebg-canvas {
+  display: block;
   width: 100vw;
+  max-width: 1024px;
   height: 100vh;
 }
 

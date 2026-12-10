@@ -1,10 +1,13 @@
 import { BaseHTML } from '@components/baseHTML/base-html';
 import { RiveMonsterComponent, RiveMonsterComponentProps } from '@components/riveMonster/rive-monster-component';
 import {
-  EVOL_MONSTER,
+  MONSTER_RIVE,
+  MONSTER_PHASE_ARTBOARDS,
+  EVOLUTION_TRANSITION,
   AUDIO_INTRO,
   AUDIO_MONSTER_EVOLVE
 } from '@constants';
+import { Rive, Layout, Fit, Alignment } from '@rive-app/canvas';
 import gameStateService from '@gameStateService';
 import { AudioPlayer } from '@components/audio-player';
 import { isDocumentVisible } from '@common';
@@ -40,7 +43,15 @@ export class EvolutionAnimationComponent extends RiveMonsterComponent {
   protected evolutionProps: EvolutionAnimationProps;
   public monsterPhaseNumber: number;
   public evolveMonster: boolean;
-  private readonly EVOLUTION_ANIMATION_COMPLETE_DELAY = 7500;
+  private readonly EVOLUTION_ANIMATION_COMPLETE_DELAY = 5000;
+  // Timings within the burst transition (it runs for 5 seconds): the cloud
+  // fully hides the monster between roughly 2.3s and 3s.
+  private readonly TRANSITION_POOF_DELAY = 2000;
+  private readonly TRANSITION_SWAP_DELAY = 2600;
+  private readonly TRANSITION_END_DELAY = 5000;
+  private transitionCanvas: HTMLCanvasElement | null = null;
+  private transitionRive: Rive | null = null;
+  private transitionTimeoutIds: number[] = [];
   private readonly EVOLUTION_ANIMATION_FADE_EFFECT_DELAY = 500;
   private isPlayingIntroFromVisibilityChange: boolean = false;
   private evolutionCompleteTimeoutId: number | null = null;
@@ -56,10 +67,13 @@ export class EvolutionAnimationComponent extends RiveMonsterComponent {
   private boundHandleVisibilityChange: (event: DocumentEventMap['visibilitychange']) => void;
 
   constructor(props: EvolutionAnimationProps) {
-    const evolutionSrc = EvolutionAnimationComponent.getEvolutionSource(props.monsterPhaseNumber);
+    // Start on the monster as it was; the burst transition hides the swap
+    // to its next phase.
     super({
       ...props,
-      src: evolutionSrc
+      src: MONSTER_RIVE,
+      artboard: MONSTER_PHASE_ARTBOARDS[EvolutionAnimationComponent.getNewPhaseIndex(props.monsterPhaseNumber) - 1],
+      isEvolving: false,
     });
     
     this.evolutionProps = props;
@@ -188,18 +202,49 @@ export class EvolutionAnimationComponent extends RiveMonsterComponent {
       clearTimeout(this.evolutionSoundEffectsTimeoutId);
       this.evolutionSoundEffectsTimeoutId = null;
     }
+
+    this.transitionTimeoutIds.forEach((id) => clearTimeout(id));
+    this.transitionTimeoutIds = [];
   }
 
-  // Returns the appropriate monster evolution animation source based on the phase
-  private static getEvolutionSource(phase: number): string {
-    // Map different evolution animations based on phase
-    const evolutionMap: { [key: number]: string } = {
-      1: EVOL_MONSTER[0],
-      2: EVOL_MONSTER[1],
-      3: EVOL_MONSTER[2],
-    };
+  // The phase the monster is growing into (1, 2 or 3), from the new phase number.
+  private static getNewPhaseIndex(phase: number): number {
+    const lastPhase = MONSTER_PHASE_ARTBOARDS.length - 1;
+    return Math.min(Math.max(Math.round(phase) || 1, 1), lastPhase);
+  }
 
-    return evolutionMap[phase] || EVOL_MONSTER[0]; // fallback to first evolution if phase not found
+  /** Plays the burst transition on a temporary canvas above the monster. */
+  private startTransitionOverlay() {
+    const monsterCanvas = this.evolutionProps.canvas;
+    const parent = monsterCanvas?.parentElement;
+    if (!parent) return;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = monsterCanvas.width;
+    canvas.height = monsterCanvas.height;
+    // The monster sits in the lower three quarters of its canvas, so the
+    // burst (centred on its own canvas) is shifted down to land on it.
+    canvas.style.cssText =
+      'position:absolute;left:0;top:12.5%;width:100%;height:100%;z-index:14;pointer-events:none;';
+    parent.appendChild(canvas);
+    this.transitionCanvas = canvas;
+
+    this.transitionRive = new Rive({
+      src: EVOLUTION_TRANSITION.src,
+      canvas,
+      artboard: EVOLUTION_TRANSITION.artboard,
+      animations: [EVOLUTION_TRANSITION.animation],
+      autoplay: true,
+      layout: new Layout({ fit: Fit.Cover, alignment: Alignment.Center }),
+      useOffscreenRenderer: true,
+    });
+  }
+
+  private removeTransitionOverlay() {
+    this.transitionRive?.cleanup();
+    this.transitionRive = null;
+    this.transitionCanvas?.remove();
+    this.transitionCanvas = null;
   }
 
   setCanvasPosition(position: 'evolution' | 'normal') {
@@ -244,6 +289,27 @@ export class EvolutionAnimationComponent extends RiveMonsterComponent {
   }
 
   public startAnimation() {
+    const newPhase = EvolutionAnimationComponent.getNewPhaseIndex(this.evolutionProps.monsterPhaseNumber);
+    const later = (fn: () => void, delay: number) => {
+      this.transitionTimeoutIds.push(setTimeout(fn, delay) as unknown as number);
+    };
+
+    this.startTransitionOverlay();
+    if (isDocumentVisible()) {
+      AudioPlayer.instance.playAudio(EvolutionAnimationComponent.SWOOSH_SFX_AUDIO);
+    }
+    later(() => {
+      if (isDocumentVisible()) {
+        AudioPlayer.instance.playAudio(EvolutionAnimationComponent.POOF_SFX_AUDIO);
+      }
+    }, this.TRANSITION_POOF_DELAY);
+    later(() => {
+      this.switchArtboard(
+        MONSTER_PHASE_ARTBOARDS[newPhase],
+        RiveMonsterComponent.Animations.HAPPY
+      );
+    }, this.TRANSITION_SWAP_DELAY);
+    later(() => this.removeTransitionOverlay(), this.TRANSITION_END_DELAY);
 
     // Set gray class 900ms before fade-out
     this.fadeEffectTimeoutId = setTimeout(() => {
@@ -278,6 +344,8 @@ export class EvolutionAnimationComponent extends RiveMonsterComponent {
     // Clear all timeouts first to prevent any pending operations
     this.clearAllTimeouts();
     
+    this.removeTransitionOverlay();
+
     if (this.backgroundElement) {
       this.backgroundElement.destroy();
     }
