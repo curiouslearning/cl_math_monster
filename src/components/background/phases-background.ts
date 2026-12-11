@@ -21,9 +21,10 @@ export class PhasesBackground extends BaseBackgroundComponent {
     return document.getElementById("background-elements");
   }
 
-  // Builds the background. The phase is accepted for future per-phase
-  // scenes; today every phase shares the same one.
-  public generateBackground(_phase: PhaseNumber): void {
+  // Builds the background for a monster phase. Each phase has its own
+  // artboard in the background file; if the file does not contain that
+  // artboard, the first phase's scene is shown instead.
+  public generateBackground(phase: PhaseNumber): void {
     const backgroundElementsContainer = this.getBackgroundElement();
 
     if (!backgroundElementsContainer) return;
@@ -43,7 +44,12 @@ export class PhasesBackground extends BaseBackgroundComponent {
     section.append(canvas);
     backgroundElementsContainer.appendChild(section);
 
-    PhasesBackground.activeRive = new Rive({
+    const wantedArtboard = MONSTER_BACKGROUND.phaseArtboards[phase] ?? MONSTER_BACKGROUND.artboard;
+
+    // Asking Rive for an artboard the file lacks fails the whole load, so
+    // start on the one that is always there and switch once the file's
+    // contents are known.
+    const rive = new Rive({
       src: MONSTER_BACKGROUND.src,
       canvas,
       artboard: MONSTER_BACKGROUND.artboard,
@@ -51,7 +57,19 @@ export class PhasesBackground extends BaseBackgroundComponent {
       autoplay: true,
       layout: new Layout({ fit: Fit.Cover, alignment: Alignment.Center }),
       useOffscreenRenderer: true,
+      onLoad: () => {
+        if (PhasesBackground.activeRive !== rive) return; // already replaced
+        if (wantedArtboard === MONSTER_BACKGROUND.artboard) return;
+        const found = rive.contents?.artboards?.find((artboard) => artboard.name === wantedArtboard);
+        if (!found) return;
+        rive.reset({
+          artboard: wantedArtboard,
+          animations: found.animations,
+          autoplay: true,
+        });
+      },
     });
+    PhasesBackground.activeRive = rive;
   }
 
   // Freezes the scene on its current frame (it stays visible behind the

@@ -185,6 +185,14 @@ export const MONSTER_BACKGROUND = {
   src: './assets/rive/monster_6_background.riv',
   artboard: 'Background_6_1',
   animations: ['Cloud 1 Loop', 'Cloud 2 Loop'],
+  // One artboard per monster phase. The file shipped today only contains
+  // the first; a phase whose artboard is missing falls back to `artboard`.
+  phaseArtboards: [
+    'Background_6_1',
+    'Background_6_2',
+    'Background_6_3',
+    'Background_6_4',
+  ],
 };
 export const JAR_PROGRESSION = './assets/rive/jarprogression1_8.riv';
 // Resolve the Rive WASM URL at module-load time based on the document
