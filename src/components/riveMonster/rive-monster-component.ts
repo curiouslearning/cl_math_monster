@@ -4,6 +4,7 @@ import gameSettingsService from '@gameSettingsService';
 import gameStateService from '@gameStateService';
 import { RiveComponent, RiveComponentConfig } from '@components/riveComponent/rive-component';
 import { AudioPlayer } from '@components/audio-player';
+import { MonsterStickers } from './monster-stickers';
 
 RuntimeLoader.setWasmUrl(CACHED_RIVE_WASM);
 export interface RiveMonsterComponentProps {
@@ -85,6 +86,7 @@ export class RiveMonsterComponent extends RiveComponent {
   private directMode: boolean = false;
   private currentAnimation: string | null = null;
   private switchingAnimation: boolean = false;
+  private stickers: MonsterStickers | null = null;
 
   constructor(protected readonly props: RiveMonsterComponentProps) {
     super(props.canvas);
@@ -129,6 +131,14 @@ export class RiveMonsterComponent extends RiveComponent {
       stateMachine: this.stateMachineName,
       onLoad: !isEvolving ? () => this.handleLoad() : undefined,
     };
+  }
+
+  // Runs each time a Rive instance finishes loading, including after the
+  // monster is swapped to another artboard.
+  protected override riveOnLoadCallback(): void {
+    if (!this.stickers) this.stickers = new MonsterStickers(this.canvas);
+    this.stickers.attach(this.riveInstance, this.config.artboard);
+    super.riveOnLoadCallback();
   }
 
   getInputs() {
@@ -192,6 +202,7 @@ The extra space above the monster in the Rive file ensures proper animation, but
    * file (used when the monster grows to its next phase).
    */
   public switchArtboard(artboard: string, thenPlay?: string) {
+    this.stickers?.detach();
     this.riveInstance?.cleanup();
     this.directMode = false;
     this.currentAnimation = null;
@@ -286,6 +297,7 @@ The extra space above the monster in the Rive file ensures proper animation, but
       clearTimeout(this.foodTimeout);
       this.foodTimeout = null;
     }
+    this.stickers?.detach();
     super.dispose();
   }
 
