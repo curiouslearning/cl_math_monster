@@ -27,7 +27,7 @@ export const MONSTER_STICKERS: { [artboard: string]: StickerLayout } = {
   Monster_6_1: { size: 46, stickers: ['one', 'two', 'three', null] },
   Monster_6_2: { size: 40, stickers: ['one', 'two', 'three', null] },
   Monster_6_3: { size: 46, stickers: ['one', 'two', 'three', 'multiply'] },
-  Monster_6_4: { size: 46, stickers: ['one', 'two', 'multiply', 'divide'] },
+  Monster_6_4: { size: 56, stickers: ['one', 'two', 'multiply', 'divide'] },
 };
 
 const imageCache: { [src: string]: HTMLImageElement } = {};
